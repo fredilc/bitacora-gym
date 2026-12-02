@@ -1,5 +1,5 @@
 /* Bitácora Gym 0.4.1 — arranque offline-first y recuperación de red. */
-const CACHE='bitacora-gym-v044-kiro-tap-history';
+const CACHE='bitacora-gym-v045';
 const CORE=[
   './','./index.html','./styles.css','./extras.css','./catalog.js','./app.js',
   './extras.js','./kiro/poses.webp','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png',
@@ -10,7 +10,7 @@ const CORE=[
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE);
-    await cache.addAll(CORE);
+    await cache.addAll(CORE.map(path=>new Request(path,{cache:'reload'})));
     await self.skipWaiting();
   })());
 });
