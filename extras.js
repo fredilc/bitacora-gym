@@ -143,9 +143,16 @@
       const earned=new Set(unlocked().map(x=>x.id));
       return `<section class="bg-box"><div class="bg-flex"><h2>🏆 Mis Logros</h2><span class="bg-subtle">${earned.size}/12</span></div><div class="bg-preview">${catalog.slice(0,6).map(c=>`<span class="${earned.has(c.id)?'':'bg-locked'}">${stickerImg(c.id)}</span>`).join('')}</div><button type="button" class="btn outline block" data-bg="logros">Ver insignias y stickers</button></section>`;
     }
+    function badgeMarkup(b,data){
+      const count=Math.min(progress(b,data),b.target);
+      const label=`<span aria-hidden="true">${b.icon}</span><strong>${esc(b.name)}</strong><small>${count}/${b.target}</small>`;
+      return count>=b.target
+        ? `<button type="button" class="bg-badge" data-bg="celebrateBadge">${label}</button>`
+        : `<div class="bg-badge locked">${label}</div>`;
+    }
     function logrosPage(){
       const data=stats(),earned=new Set(unlocked().map(x=>x.id));
-      return `<div class="title-block"><div class="kicker">Tu colección</div><h1>🏆 Mis Logros</h1><p>Personajes divertidos que se desbloquean con tu progreso. Los días de descanso no rompen tus logros.</p></div><section class="bg-box"><div class="bg-flex"><h2>Insignias</h2><span class="bg-subtle">${badges.filter(b=>progress(b,data)>=b.target).length}/6</span></div><div class="bg-badges">${badges.map(b=>`<div class="bg-badge ${progress(b,data)>=b.target?'':'locked'}"><span>${b.icon}</span><strong>${esc(b.name)}</strong><small>${Math.min(progress(b,data),b.target)}/${b.target}</small></div>`).join('')}</div></section><section class="bg-box"><div class="bg-flex"><h2>Stickers de Logros</h2><span class="bg-subtle">${earned.size}/12</span></div><div class="bg-progress"><span style="width:${earned.size/12*100}%"></span></div>${['Primeros pasos','Constancia','Especiales'].map(group=>`<h3>${group}</h3><div class="bg-sticker-grid">${catalog.filter(c=>c.group===group).map(c=>{const ok=earned.has(c.id);return `<div class="bg-sticker ${ok?'':'locked'}">${stickerImg(c.id)}<b>${esc(c.name)}</b><small>${esc(c.detail)}</small><span class="bg-subtle">${ok?'✓ Desbloqueado':Math.min(progress(c,data),c.target)+'/'+c.target}</span>${ok?`<button data-bg="share" data-id="${c.id}" type="button">Compartir sticker</button>`:''}</div>`}).join('')}</div>`).join('')}</section><button class="btn block" type="button" data-bg="home">Volver al inicio</button>`;
+      return `<div class="title-block"><div class="kicker">Tu colección</div><h1>🏆 Mis Logros</h1><p>Personajes divertidos que se desbloquean con tu progreso. Los días de descanso no rompen tus logros.</p></div><section class="bg-box"><div class="bg-flex"><h2>Insignias</h2><span class="bg-subtle">${badges.filter(b=>progress(b,data)>=b.target).length}/6</span></div><div class="bg-badges">${badges.map(b=>badgeMarkup(b,data)).join('')}</div></section><section class="bg-box"><div class="bg-flex"><h2>Stickers de Logros</h2><span class="bg-subtle">${earned.size}/12</span></div><div class="bg-progress"><span style="width:${earned.size/12*100}%"></span></div>${['Primeros pasos','Constancia','Especiales'].map(group=>`<h3>${group}</h3><div class="bg-sticker-grid">${catalog.filter(c=>c.group===group).map(c=>{const ok=earned.has(c.id);return `<div class="bg-sticker ${ok?'':'locked'}">${stickerImg(c.id)}<b>${esc(c.name)}</b><small>${esc(c.detail)}</small><span class="bg-subtle">${ok?'✓ Desbloqueado':Math.min(progress(c,data),c.target)+'/'+c.target}</span>${ok?`<button data-bg="share" data-id="${c.id}" type="button">Compartir sticker</button>`:''}</div>`}).join('')}</div>`).join('')}</section><button class="btn block" type="button" data-bg="home">Volver al inicio</button>`;
     }
     function deletePanel(){return `<section class="bg-box bg-danger"><h2>Eliminar historial</h2><p>Borra las sesiones finalizadas, las marcas del calendario y los logros, pero conserva tu perfil, tus planes y una sesión en curso. Se requerirán dos confirmaciones.</p><button type="button" class="bg-danger-btn" data-bg="delete">🗑 Eliminar historial de entrenamientos</button></section>`}
     function summaryCoach(){
@@ -160,7 +167,7 @@
     function enhance(){
       const app=document.getElementById('app');if(!app)return;
       if(lastRenderedScreen!==ui.screen){if(ui.screen==='history')historyCalendarVisible=false;lastRenderedScreen=ui.screen;}
-      const version=app.querySelector('.subbrand');if(version)version.textContent='Planes editables · Versión 0.4.4';
+
       if(ui.screen==='logros'){app.innerHTML=topbar()+logrosPage();app.querySelector('.title-block')?.insertAdjacentHTML('afterend',logrosGreeting());document.title='Mis Logros · Bitácora Gym';return}
       const title=app.querySelector('.title-block');
       if(ui.screen==='home'&&title)title.insertAdjacentHTML('afterend',coach());
@@ -197,10 +204,35 @@
         const href=URL.createObjectURL(blob),a=document.createElement('a');a.href=href;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(href),15000);
       }catch(e){alert('No se pudo preparar la imagen. Comprueba tu conexión.')}
     }
+    let badgeAudio;
+    async function celebrateBadge(button){
+      button.classList.remove('bg-badge-shine');
+      void button.offsetWidth;
+      button.classList.add('bg-badge-shine');
+      try{
+        const Audio=window.AudioContext||window.webkitAudioContext;
+        if(!Audio)return;
+        badgeAudio??=new Audio();
+        if(badgeAudio.state!=='running')await badgeAudio.resume();
+        const start=badgeAudio.currentTime;
+        [523.25,659.25,783.99].forEach((frequency,index)=>{
+          const at=start+index*.075;
+          const note=badgeAudio.createOscillator(),gain=badgeAudio.createGain();
+          note.type='sine';note.frequency.value=frequency;
+          gain.gain.setValueAtTime(.001,at);
+          gain.gain.exponentialRampToValueAtTime(.13,at+.018);
+          gain.gain.exponentialRampToValueAtTime(.001,at+.22);
+          note.connect(gain).connect(badgeAudio.destination);
+          note.onended=()=>{note.disconnect();gain.disconnect()};
+          note.start(at);note.stop(at+.23);
+        });
+      }catch{/* El destello sigue disponible si el navegador bloquea el audio. */}
+    }
     document.addEventListener('click',e=>{
       const btn=e.target.closest('button[data-bg]');if(!btn||btn.disabled)return;
       const action=btn.dataset.bg;
       if(action==='kiroMessage')nextCoachMessage();
+      else if(action==='celebrateBadge')celebrateBadge(btn);
       else if(action==='logros')go('logros');
       else if(action==='toggleCalendar'){historyCalendarVisible=!historyCalendarVisible;selected='';render();}
       else if(action==='home')go('home');
