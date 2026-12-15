@@ -134,7 +134,7 @@
         <div class="kiro-copy">
           <span class="bg-eyebrow">TU MINI COACH</span>
           <h2>¡Hola${name?', '+esc(name):''}!</h2>
-          <p id="kiro-message" class="kiro-speech" aria-live="polite" aria-atomic="true">¡Tócame y te compartiré un mensaje!</p>
+          <p id="kiro-message" class="kiro-speech" aria-live="polite" aria-atomic="true"></p>
           <span class="kiro-tap-hint">Toca a KIRO para otro consejo.</span>
         </div>
       </section>`;
@@ -170,7 +170,7 @@
 
       if(ui.screen==='logros'){app.innerHTML=topbar()+logrosPage();app.querySelector('.title-block')?.insertAdjacentHTML('afterend',logrosGreeting());document.title='Mis Logros · Bitácora Gym';return}
       const title=app.querySelector('.title-block');
-      if(ui.screen==='home'&&title)title.insertAdjacentHTML('afterend',coach());
+      if(ui.screen==='home'&&title){title.insertAdjacentHTML('afterend',coach());nextCoachMessage()}
       else if(ui.screen==='history'&&title)title.insertAdjacentHTML('afterend',logrosPreview()+`<div class="bg-calendar-control"><button class="btn block" type="button" data-bg="toggleCalendar" aria-expanded="${historyCalendarVisible}" aria-controls="bg-calendar-region">${historyCalendarVisible?'Ocultar calendario':'Ver calendario'}</button></div><div id="bg-calendar-region">${historyCalendarVisible?calendar():''}</div>`);
       else if(ui.screen==='summary'&&title)title.insertAdjacentHTML('afterend',summaryCoach());
       else if(ui.screen==='settings')app.insertAdjacentHTML('beforeend',deletePanel());
@@ -248,4 +248,51 @@
     window.BGExtras={stats,unlocked,progress,catalog,badges};
     // app.js initializes asynchronously; enhance is invoked via wrapped render().
   })();
+})();
+
+document.body.insertAdjacentHTML('beforeend',`
+<dialog id="viewer" aria-label="Fotografía de la máquina">
+<header><button aria-label="Alejar">−</button><button aria-label="Restablecer zoom">100%</button><button aria-label="Acercar">+</button><button autofocus>Cerrar</button></header>
+<div id="stage"><img alt="Foto de la máquina"></div>
+<footer>Separa dos dedos para ampliar y arrastra para explorar.</footer>
+</dialog>
+`);
+
+(()=>{
+ const modal=document.querySelector('#viewer'),stage=modal.querySelector('#stage'),img=stage.firstElementChild;
+ const [minus,reset,plus,close]=modal.querySelectorAll('button'),points=new Map();
+ let z=1,x=0,y=0;
+ function paint(){
+   const fit=Math.min(stage.clientWidth/img.naturalWidth,stage.clientHeight/img.naturalHeight);
+   function limit(v,n,size){const m=Math.max(0,(n*fit*z-size)/2)||0;return Math.max(-m,Math.min(m,v))}
+   x=limit(x,img.naturalWidth,stage.clientWidth);y=limit(y,img.naturalHeight,stage.clientHeight);
+   img.style.transform='translate('+x+'px,'+y+'px) scale('+z+')';
+   reset.textContent=Math.round(z*100)+'%';
+ }
+ function zoom(f,a=0,b=0,dx=0,dy=0){
+   const next=Math.min(6,Math.max(1,z*f));
+   x=a+(x-a)*next/z+dx;y=b+(y-b)*next/z+dy;z=next;paint()
+ }
+ minus.onclick=()=>zoom(1/1.5);plus.onclick=()=>zoom(1.5);reset.onclick=()=>zoom(1/z);
+ close.onclick=()=>modal.close();
+ modal.onclose=()=>{points.clear();img.removeAttribute('src')};
+ img.onload=paint;new ResizeObserver(paint).observe(stage);
+ function geometry(){
+   const [a,b=a]=points.values(),r=stage.getBoundingClientRect();
+   return [(a.clientX+b.clientX)/2-r.left-r.width/2,(a.clientY+b.clientY)/2-r.top-r.height/2,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1]
+ }
+ stage.onpointerdown=e=>{if(points.size<2){stage.setPointerCapture(e.pointerId);points.set(e.pointerId,e)}};
+ stage.onpointermove=e=>{
+   if(!points.has(e.pointerId))return;
+   const [a,b,d]=geometry();points.set(e.pointerId,e);
+   const [u,v,l]=geometry();zoom(l/d,a,b,u-a,v-b)
+ };
+ stage.onlostpointercapture=stage.onpointerup=stage.onpointercancel=e=>points.delete(e.pointerId);
+ function openPhoto(e){
+   if(!e.target.matches('img.photo'))return;
+   if(e.type==='keydown'&&!['Enter',' '].includes(e.key))return;
+   e.preventDefault();x=y=0;z=1;img.src=e.target.src;modal.showModal();paint()
+ }
+ document.addEventListener('click',openPhoto);
+ document.addEventListener('keydown',openPhoto);
 })();

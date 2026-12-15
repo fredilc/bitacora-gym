@@ -1,5 +1,5 @@
-/* Bitácora Gym 0.4.1 — arranque offline-first y recuperación de red. */
-const CACHE='bitacora-gym-v045';
+/* Bitácora Gym 0.4.6 — arranque offline-first y recuperación de red. */
+const CACHE='bitacora-gym-v046';
 const CORE=[
   './','./index.html','./styles.css','./extras.css','./catalog.js','./app.js',
   './extras.js','./kiro/poses.webp','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png',
